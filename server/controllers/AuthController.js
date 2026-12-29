@@ -1,14 +1,14 @@
 import { compare } from "bcrypt";
 import User from "../models/user.model.js";
 import jwt from "jsonwebtoken";
-import { renameSync, unlinkSync } from "fs";
+import { renameSync, rmSync } from "fs";
 
 const maxAge = 3 * 24 * 60 * 60 * 1000 ; // 3 days
 
 
 const createToken = (email,userId) => {
     return jwt.sign({email,userId}, process.env.JWT_KEY, {
-        expiresIn: maxAge,
+        expiresIn: maxAge / 1000, // jsonwebtoken counts in seconds
     });
 }
 
@@ -28,6 +28,7 @@ export const signup = async (req, res ,next) => {
         const user = await User.create({email, password}); //new User
         res.cookie("jwt", createToken(email, user.id), {
             maxAge,
+            httpOnly:true,
             secure:true,
             sameSite:"None",
         });
@@ -36,8 +37,8 @@ export const signup = async (req, res ,next) => {
                 id:user.id,
                 email:user.email,
                 profileSetup:user.profileSetup,
-                firstName:user.firstName,
-                lastName:user.lastName,
+                firstname:user.firstname,
+                lastname:user.lastname,
                 image:user.image,
                 color:user.color,
             },
@@ -64,6 +65,7 @@ export const login = async (req, res, next) => {
         }
         res.cookie("jwt", createToken(email, user.id), {
             maxAge,
+            httpOnly:true,
             secure:true,
             sameSite:"None",
         });
@@ -72,6 +74,10 @@ export const login = async (req, res, next) => {
                 id:user.id,
                 email:user.email,
                 profileSetup:user.profileSetup,
+                firstname:user.firstname,
+                lastname:user.lastname,
+                image:user.image,
+                color:user.color,
             },
         });
     }catch(error){
@@ -164,8 +170,8 @@ export const removeProfileImage = async (req, res ,next) => {
         if (!user) {
             return res.status(404).send("User not found");
         }
-        if (!user.image) {
-            unlinkSync(user.image);
+        if (user.image) {
+            rmSync(user.image, { force: true });
         }
         user.image = null;
         await user.save();
@@ -180,6 +186,7 @@ export const logout = async (req, res ,next) => {
     try {
         res.cookie("jwt", "", {
             maxAge: 1,
+            httpOnly:true,
             secure:true,
             sameSite:"None",
         });

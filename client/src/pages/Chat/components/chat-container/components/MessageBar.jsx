@@ -6,11 +6,13 @@ import { IoSend } from 'react-icons/io5'
 import EmojiPicker from 'emoji-picker-react'
 import { useAppstore } from '@/store'
 import { useSocket } from '@/context/SocketContext'
+import { toast } from 'sonner'
 
 const MessageBar = () => {
   const emojiRef = useRef();
   const socket = useSocket();
-  const {selectedChatType, selectedChatData, userInfo, pinDirectMessage } =useAppstore();
+  const {selectedChatType, selectedChatData, userInfo, pinDirectMessage, addMessage, settleMessage } =useAppstore();
+  const lastTypingRef = useRef(0);
   const [message, setMessage] = useState('');
   const [emojiPickerOpen, setEmojiPickerOpen ] = useState(false);
   
@@ -30,7 +32,16 @@ const MessageBar = () => {
     setMessage((msg)=> msg + emoji.emoji)
   }
   
-  const handleSendMessage = async () => {
+  const handleChange = (e) => {
+    setMessage(e.target.value);
+    // The other side shows "typing" for 3s, so one event every 2s keeps it alive.
+    if (socket?.connected && e.target.value && Date.now() - lastTypingRef.current > 2000) {
+      lastTypingRef.current = Date.now();
+      socket.emit('typing', selectedChatData._id);
+    }
+  }
+
+  const handleSendMessage = () => {
     if (!socket) {
       console.error('Socket not connected');
       return;
@@ -39,12 +50,21 @@ const MessageBar = () => {
       return;
     }
     if (selectedChatType === 'contact') {
-      socket.emit('sendMessage', {
+      const tempId = `temp-${Date.now()}-${Math.random()}`;
+      const outgoing = { recipient: selectedChatData._id, content: message };
+      addMessage({
+        ...outgoing,
+        _id: tempId,
         sender: userInfo.id,
-        content: message,
-        recipient: selectedChatData._id,
         messageType: 'text',
+        timestamp: new Date().toISOString(),
+        status: 'sending',
       });
+      socket.timeout(10000).emit('sendMessage', outgoing, (error, response) => {
+        settleMessage(tempId, response?.message);
+        if (error || response.error) toast.error('Message not sent');
+      });
+      lastTypingRef.current = 0;
       pinDirectMessage(selectedChatData);
       setMessage('');
     }
@@ -57,7 +77,7 @@ const MessageBar = () => {
           className="flex-1 p-5 bg-transparent rounded-md focus:border-none focus:outline-none " 
           placeholder="Type a message..."
           value={message}
-          onChange={(e)=> setMessage(e.target.value) }
+          onChange={handleChange}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey) {
               e.preventDefault();

@@ -25,7 +25,7 @@ export const searchContacts = async (req, res ,next) => {
                     ],
                 },
             ],
-        });
+        }).select("email firstname lastname image color");
         return res.status(200).json({ contacts });
     } catch (error) {
         console.log({error});

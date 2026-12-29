@@ -32,7 +32,13 @@ const messageSchema = new mongoose.Schema({
         type: Date,
         default: Date.now,
     },
+    readAt:{
+        type: Date,
+    },
 });
+
+messageSchema.index({ sender: 1, recipient: 1, _id: -1 }); // history pages
+messageSchema.index({ sender: 1, recipient: 1, readAt: 1 }); // marking unread messages as read
 
 const Message = mongoose.model('Message', messageSchema);
 
