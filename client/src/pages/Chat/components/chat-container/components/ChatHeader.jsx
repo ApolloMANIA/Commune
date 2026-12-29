@@ -3,11 +3,38 @@ import { Button } from '@/components/ui/button'
 import { getColor } from '@/lib/utils'
 import { useAppstore } from '@/store'
 import { HOST } from '@/utils/constants'
-import React from 'react'
+import { useSocket } from '@/context/SocketContext'
+import { useEffect, useState } from 'react'
 import { RiCloseFill } from 'react-icons/ri'
 const ChatHeader = () => {
 
-  const {closeChat, selectedChatData, selectedChatType} = useAppstore();
+  const {closeChat, selectedChatData, selectedChatType, onlineUsers} = useAppstore();
+  const socket = useSocket();
+  const [typing, setTyping] = useState(false);
+  const contactId = selectedChatData._id;
+
+  useEffect(() => {
+    if (!socket) return;
+    let timer;
+    const stop = () => {
+      clearTimeout(timer);
+      setTyping(false);
+    };
+    const onTyping = ({ from }) => {
+      if (from !== contactId) return;
+      clearTimeout(timer);
+      setTyping(true);
+      timer = setTimeout(stop, 3000);
+    };
+    const onMessage = ({ sender }) => sender._id === contactId && stop();
+    socket.on('typing', onTyping);
+    socket.on('recieveMessage', onMessage);
+    return () => {
+      socket.off('typing', onTyping);
+      socket.off('recieveMessage', onMessage);
+      stop();
+    };
+  }, [socket, contactId]);
 
   return (
     <div className='h-[10vh] border-b-2 border-[#2f303b] flex items-center justify-between px-20 ' >
@@ -38,6 +65,9 @@ const ChatHeader = () => {
                 </div>
                 <div>
                   {selectedChatType === 'contact'&& selectedChatData.firstname ? `${selectedChatData.firstname} ${selectedChatData.lastname}`: selectedChatData.email}
+                  <p className='text-xs text-neutral-400' aria-live='polite'>
+                    {typing ? 'typing…' : onlineUsers.includes(contactId) ? 'Online' : 'Offline'}
+                  </p>
                 </div>
             </div>
             <div className='flex items-center justify-center gap-5 '>
