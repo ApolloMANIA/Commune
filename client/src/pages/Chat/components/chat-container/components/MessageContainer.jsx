@@ -1,15 +1,106 @@
 import { useAppstore } from '@/store'
-import React, { useEffect, useRef } from 'react'
+import { useSocket } from '@/context/SocketContext'
+import { apiClient } from '@/lib/apiClient'
+import { MESSAGE_ROUTES } from '@/utils/constants'
+import { useEffect, useRef, useState } from 'react'
+import { toast } from 'sonner'
+
+const fetchMessages = async (contactId, before) => {
+  const { data } = await apiClient.get(`${MESSAGE_ROUTES}/${contactId}`, {
+    params: { before },
+    withCredentials: true,
+  })
+  return data
+}
+
+const statusLabel = ({ status, readAt }) => {
+  if (status === 'sending') return 'Sending…'
+  if (status === 'failed') return 'Not sent'
+  return readAt ? 'Read' : 'Sent'
+}
 
 const MessageContainer = () => {
   const scrollRef = useRef(null)
-  const { selectedChatMessages, userInfo } = useAppstore()
+  const listRef = useRef(null)
+  const socket = useSocket()
+  const [hasMore, setHasMore] = useState(false)
+  const [loadingOlder, setLoadingOlder] = useState(false)
+  const {
+    selectedChatData,
+    selectedChatMessages,
+    setSelectedChatMessages,
+    setLatestMessages,
+    prependMessages,
+    userInfo,
+  } = useAppstore()
+  const contactId = selectedChatData._id
+  const newestId = selectedChatMessages[selectedChatMessages.length - 1]?._id
+  const hasUnread = selectedChatMessages.some(
+    (m) => m.sender === contactId && !m.readAt
+  )
 
   useEffect(() => {
-    if (scrollRef.current) {
-      scrollRef.current.scrollIntoView({ behavior: 'smooth' })
+    setSelectedChatMessages([])
+    setHasMore(false)
+  }, [contactId, setSelectedChatMessages])
+
+  // Join and load on open, and again after a reconnect to pick up missed messages.
+  useEffect(() => {
+    if (!socket) return
+    let stale = false
+    const openChat = async () => {
+      socket.emit('joinChat', contactId)
+      try {
+        const page = await fetchMessages(contactId)
+        if (stale) return
+        setLatestMessages(page.messages)
+        setHasMore(page.hasMore)
+      } catch {
+        if (!stale) toast.error('Could not load messages')
+      }
     }
-  }, [selectedChatMessages])
+    if (socket.connected) openChat()
+    socket.on('connect', openChat)
+    return () => {
+      stale = true
+      socket.off('connect', openChat)
+      socket.emit('leaveChat', contactId)
+    }
+  }, [socket, contactId, setLatestMessages])
+
+  useEffect(() => {
+    if (!socket || !hasUnread) return
+    const markRead = () => {
+      if (document.visibilityState === 'visible') socket.emit('markRead', contactId)
+    }
+    markRead()
+    document.addEventListener('visibilitychange', markRead)
+    return () => document.removeEventListener('visibilitychange', markRead)
+  }, [socket, contactId, hasUnread, newestId])
+
+  // Follow new messages, but stay put when older ones are added above.
+  useEffect(() => {
+    scrollRef.current?.scrollIntoView({ behavior: 'smooth' })
+  }, [newestId])
+
+  const loadOlder = async () => {
+    setLoadingOlder(true)
+    try {
+      const page = await fetchMessages(contactId, selectedChatMessages[0]._id)
+      if (useAppstore.getState().selectedChatData?._id !== contactId) return
+      const list = listRef.current
+      const fromBottom = list.scrollHeight - list.scrollTop
+      prependMessages(page.messages)
+      setHasMore(page.hasMore)
+      requestAnimationFrame(() => {
+        list.scrollTop = list.scrollHeight - fromBottom
+      })
+    } catch {
+      toast.error('Could not load older messages')
+    } finally {
+      setLoadingOlder(false)
+    }
+  }
 
   const renderMessages = () => {
     return selectedChatMessages.map((message) => {
@@ -37,6 +128,7 @@ const MessageContainer = () => {
                   hour: '2-digit',
                   minute: '2-digit',
                 })}
+                {isSentByMe && ` · ${statusLabel(message)}`}
               </span>
             )}
           </div>
@@ -46,7 +138,20 @@ const MessageContainer = () => {
   }
 
   return (
-    <div className="flex-1 overflow-y-auto scrollbar-hidden p-4 px-8 md:w-[65vw]">
+    <div
+      ref={listRef}
+      className="flex-1 overflow-y-auto scrollbar-hidden p-4 px-8 md:w-[65vw]"
+    >
+      {hasMore && (
+        <button
+          type="button"
+          onClick={loadOlder}
+          disabled={loadingOlder}
+          className="mx-auto mb-4 block text-xs text-neutral-400 hover:text-white"
+        >
+          {loadingOlder ? 'Loading…' : 'Load older messages'}
+        </button>
+      )}
       {renderMessages()}
       <div ref={scrollRef} />
     </div>

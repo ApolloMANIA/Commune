@@ -20,7 +20,6 @@ export const SocketProvider = ({ children }) => {
 
         const socketInstance = io(HOST, {
             withCredentials: true,
-            query: { userId: userInfo.id },
         });
 
         socketInstance.on('connect', () => {
@@ -52,15 +51,23 @@ export const SocketProvider = ({ children }) => {
             }
         };
 
+        const { setOnlineUsers, setUserOnline, markMessagesRead } = useAppstore.getState();
+
         socketInstance.on('recieveMessage', handleRecieveMessage);
+        socketInstance.on('messagesRead', ({ by, readAt }) => markMessagesRead(by, readAt));
+        socketInstance.on('onlineUsers', setOnlineUsers);
+        socketInstance.on('presence', ({ userId, online }) => setUserOnline(userId, online));
+        socketInstance.on('disconnect', () => setOnlineUsers([]));
+        socketInstance.on('connect_error', (error) => {
+            console.error('Socket connection failed:', error.message);
+        });
         setSocket(socketInstance);
 
         return () => {
-            socketInstance.off('recieveMessage', handleRecieveMessage);
             socketInstance.disconnect();
             setSocket(null);
         };
-    }, [userInfo]);
+    }, [userInfo?.id]);
 
     return (
         <SocketContext.Provider value={socket}>{children}</SocketContext.Provider>

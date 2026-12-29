@@ -33,6 +33,12 @@ const normalizeContact = (contact) => {
   }
 }
 
+const normalizeMessage = (message) => ({
+  ...message,
+  sender: message.sender._id || message.sender,
+  recipient: message.recipient._id || message.recipient,
+})
+
 export const createChatSlice = (set, get) => ({
   selectedChatType: undefined,
   selectedChatData: undefined,
@@ -65,23 +71,49 @@ export const createChatSlice = (set, get) => ({
       selectedChatMessages: [],
     }),
   addMessage: (message) => {
-    const selectedChatMessages = get().selectedChatMessages
-    const selectedChatType = get().selectedChatType
-    set({
-      selectedChatMessages: [
-        ...selectedChatMessages,
-        {
-          ...message,
-          recipient:
-            selectedChatType === 'channel'
-              ? message.recipient
-              : message.recipient._id || message.recipient,
-          sender:
-            selectedChatType === 'channel'
-              ? message.sender
-              : message.sender._id || message.sender,
-        },
-      ],
-    })
+    const normalized = normalizeMessage(message)
+    const { selectedChatMessages } = get()
+    if (selectedChatMessages.some((m) => m._id === normalized._id)) return
+    set({ selectedChatMessages: [...selectedChatMessages, normalized] })
   },
+  // Swap an optimistic message for the saved one, or mark it as failed.
+  settleMessage: (tempId, saved) =>
+    set(({ selectedChatMessages }) => ({
+      selectedChatMessages: selectedChatMessages
+        .filter((m) => !saved || m._id !== saved._id)
+        .map((m) => {
+          if (m._id !== tempId) return m
+          return saved ? normalizeMessage(saved) : { ...m, status: 'failed' }
+        }),
+    })),
+  // Keep unsent messages and anything that arrived while the page was loading.
+  setLatestMessages: (page) =>
+    set(({ selectedChatMessages }) => {
+      const lastId = page.length ? page[page.length - 1]._id : ''
+      return {
+        selectedChatMessages: [
+          ...page,
+          ...selectedChatMessages.filter((m) => m.status || m._id > lastId),
+        ],
+      }
+    }),
+  prependMessages: (page) =>
+    set(({ selectedChatMessages }) => ({
+      selectedChatMessages: [...page, ...selectedChatMessages],
+    })),
+  markMessagesRead: (contactId, readAt) =>
+    set(({ selectedChatMessages }) => ({
+      selectedChatMessages: selectedChatMessages.map((m) =>
+        m.recipient === contactId && !m.readAt && !m.status
+          ? { ...m, readAt }
+          : m
+      ),
+    })),
+  onlineUsers: [],
+  setOnlineUsers: (onlineUsers) => set({ onlineUsers }),
+  setUserOnline: (userId, online) =>
+    set(({ onlineUsers }) => {
+      const others = onlineUsers.filter((id) => id !== userId)
+      return { onlineUsers: online ? [...others, userId] : others }
+    }),
 })

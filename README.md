@@ -75,7 +75,9 @@ npm run dev
 - Email/password signup and login (JWT + httpOnly cookies)
 - Profile setup (avatar upload, display name)
 - Contact search and DM-style chat
-- Real-time messaging over Socket.IO
+- Real-time messaging over Socket.IO, with the JWT cookie checked at the handshake
+- Typing indicators, read receipts and online presence
+- Paged message history and optimistic sending
 
 ## Scripts
 
@@ -83,6 +85,7 @@ npm run dev
 | --- | --- | --- |
 | `server/` | `npm start` | Run API |
 | `server/` | `npm run dev` | API with nodemon |
+| `server/` | `npm test` | Socket and history tests (downloads MongoDB on first run) |
 | `client/` | `npm run dev` | Vite dev server |
 | `client/` | `npm run build` | Production build |
 | `client/` | `npm run preview` | Preview production build |

@@ -16,7 +16,7 @@ import { apiClient } from '@/lib/apiClient';
 
 const ProfileInfo = () => {
     const navigate = useNavigate();
-    const {userInfo,setUserInfo} = useAppstore();
+    const {userInfo,setUserInfo,closeChat} = useAppstore();
 
     const Logout = async () => {
         try{
@@ -27,6 +27,7 @@ const ProfileInfo = () => {
             );
 
             if(res.status === 200){
+                closeChat();
                 navigate("/auth");
                 setUserInfo(null);
             }

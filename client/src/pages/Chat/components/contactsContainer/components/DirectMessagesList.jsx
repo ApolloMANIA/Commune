@@ -9,13 +9,12 @@ const DirectMessagesList = () => {
     selectedChatData,
     setSelectedChatType,
     setSelectedChatData,
-    setSelectedChatMessages,
+    onlineUsers,
   } = useAppstore()
 
   const openChat = (contact) => {
     setSelectedChatType('contact')
     setSelectedChatData(contact)
-    setSelectedChatMessages([])
   }
 
   if (!directMessages.length) {
@@ -46,6 +45,7 @@ const DirectMessagesList = () => {
                 : 'hover:bg-[#2a2b33]'
             }`}
           >
+            <div className="relative">
             <Avatar className="h-10 w-10 overflow-hidden rounded-full">
               {contact.image ? (
                 <AvatarImage
@@ -65,6 +65,14 @@ const DirectMessagesList = () => {
                 </div>
               )}
             </Avatar>
+            {onlineUsers.includes(contact._id) && (
+              <span
+                role="img"
+                aria-label="Online"
+                className="absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-[#1b1c24] bg-green-500"
+              />
+            )}
+            </div>
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm text-neutral-100">{displayName}</p>
               {contact.firstname && (
