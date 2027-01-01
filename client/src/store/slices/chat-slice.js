@@ -55,11 +55,12 @@ export const createChatSlice = (set, get) => ({
     const normalized = normalizeContact(contact)
     if (!normalized) return
 
-    const { userInfo, directMessages } = get()
+    const { userInfo } = get()
     const userId = userInfo?.id || userInfo?._id
     const next = [
       normalized,
-      ...directMessages.filter((c) => c._id !== normalized._id),
+      // The saved list, because the store is empty until the chat page loads it.
+      ...loadDirectMessages(userId).filter((c) => c._id !== normalized._id),
     ]
     set({ directMessages: next })
     saveDirectMessages(userId, next)

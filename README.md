@@ -86,6 +86,7 @@ npm run dev
 | `server/` | `npm start` | Run API |
 | `server/` | `npm run dev` | API with nodemon |
 | `server/` | `npm test` | Socket and history tests (downloads MongoDB on first run) |
+| `client/` | `npm test` | Chat list tests |
 | `client/` | `npm run dev` | Vite dev server |
 | `client/` | `npm run build` | Production build |
 | `client/` | `npm run preview` | Preview production build |
